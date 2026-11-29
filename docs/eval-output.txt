@@ -1,0 +1,18 @@
+$ python eval/corpus_eval.py <folder of 353 Apache POI test .xlsx files> 100
+353 .xlsx files in the folder
+    332  1 untouched parts identical
+    332  2 nothing left + idempotent
+     24  3 ... all authors replaced (tc= thread placeholders are left alone on purpose)
+    252  3 ... and none left after cleaning (per openpyxl)
+    324  3 files compared
+      8  3 openpyxl cannot read the original (skipped)
+    324  3 openpyxl readable, cells identical
+    252  3 originals with a creator or last-modified-by (per openpyxl)
+     24  3 originals with comment authors
+    332  4 files checked
+     34  4 files with removed values still present in XML
+    100  5 LibreOffice CSV identical for every sheet
+    100  5 LibreOffice compared
+    332  cleaned
+    811  findings fixed
+     21  refused (not a usable zip / workbook)

@@ -1,0 +1,9 @@
+examples/quarterly-report.xlsx: 7 thing(s) clean would change, 1 reported only
+  docProps/app.xml: Company = 'Example Corp'
+  docProps/app.xml: Manager = 'Pat Boss'
+  docProps/core.xml: dc:creator = 'Dana Example'
+  docProps/core.xml: cp:lastModifiedBy = 'Lee Sample'
+  xl/comments/comment1.xml: comment author = 'Dana Example'
+  xl/workbook.xml: absPath (folder the file was saved in) = 'C:\\Users\\dana\\Documents\\Reports\\'
+  xl/workbook.xml: hidden sheet = 'Notes'  (reported only)
+  docProps/thumbnail.jpeg: embedded thumbnail picture of the first sheet

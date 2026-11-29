@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xlsx-scrub"
+version = "0.1.0"
+description = "Remove author names, company, local file paths, comment authors and thumbnails from .xlsx files before you share them, and check that the cells did not change. Zero dependencies; checked with LibreOffice and openpyxl."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [{ name = "MuhammetAli Ferhat" }]
+keywords = ["xlsx", "excel", "privacy", "metadata", "scrub", "anonymize", "cli", "spreadsheet"]
+classifiers = ["License :: OSI Approved :: MIT License", "Programming Language :: Python :: 3"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[project.scripts]
+xlsx-scrub = "xlsx_scrub.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

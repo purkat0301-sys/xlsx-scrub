@@ -1,0 +1,7 @@
+{
+  "shots": [
+    {"output": "docs/scan.svg", "command": ["sh", "-c", "xlsx-scrub scan examples/quarterly-report.xlsx 2>&1"], "show": "xlsx-scrub scan examples/quarterly-report.xlsx", "expect_exit": 1, "cols": 120},
+    {"output": "docs/clean.svg", "command": ["sh", "-c", "rm -f /tmp/clean.xlsx; xlsx-scrub clean examples/quarterly-report.xlsx /tmp/clean.xlsx 2>&1 | head -1; xlsx-scrub scan /tmp/clean.xlsx 2>&1"], "show": "xlsx-scrub clean examples/quarterly-report.xlsx clean.xlsx; xlsx-scrub scan clean.xlsx", "expect_exit": 0, "cols": 120},
+    {"output": "docs/eval.svg", "command": ["sh", "-c", "sed 1d docs/eval-output.txt | cut -c1-120"], "show": "python eval/corpus_eval.py <353 Apache POI test files> 100", "expect_exit": 0, "cols": 120}
+  ]
+}

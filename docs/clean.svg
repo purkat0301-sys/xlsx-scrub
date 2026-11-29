@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="775" height="154" viewBox="0 0 775 154" role="img" aria-label="Terminal screenshot: xlsx-scrub clean examples/quarterly-report.xlsx clean.xlsx; xlsx-scrub scan clean.xlsx">
+<metadata>readme-shots 0.1.0; output-sha256=26994338dd5769ae; command=xlsx-scrub clean examples/quarterly-report.xlsx clean.xlsx; xlsx-scrub scan clean.xlsx</metadata>
+<rect width="775" height="154" rx="10" fill="#1e1e2e" stroke="#3a3a4d"/>
+<path d="M0 38 V10 a10 10 0 0 1 10 -10 H765 a10 10 0 0 1 10 10 V38 Z" fill="#2b2b3c"/>
+<circle cx="20" cy="19" r="6" fill="#ff5f56"/>
+<circle cx="40" cy="19" r="6" fill="#ffbd2e"/>
+<circle cx="60" cy="19" r="6" fill="#27c93f"/>
+<text x="18" y="70" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" xml:space="preserve" style="white-space:pre" textLength="739.2" lengthAdjust="spacing"><tspan fill="#7ee787" font-weight="bold">$ </tspan><tspan fill="#d8dee9" font-weight="bold">xlsx-scrub clean examples/quarterly-report.xlsx clean.xlsx; xlsx-scrub scan clean.xlsx</tspan></text>
+<text x="18" y="90" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" xml:space="preserve" style="white-space:pre" fill="#d8dee9" textLength="579.6" lengthAdjust="spacing"><tspan fill="#d8dee9">examples/quarterly-report.xlsx -&gt; /tmp/clean.xlsx: removed 7 thing(s)</tspan></text>
+<text x="18" y="110" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" xml:space="preserve" style="white-space:pre" fill="#d8dee9" textLength="529.2" lengthAdjust="spacing"><tspan fill="#d8dee9">/tmp/clean.xlsx: 0 thing(s) clean would change, 1 reported only</tspan></text>
+<text x="18" y="130" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" xml:space="preserve" style="white-space:pre" fill="#d8dee9" textLength="487.2" lengthAdjust="spacing"><tspan fill="#d8dee9">  xl/workbook.xml: hidden sheet = 'Notes'  (reported only)</tspan></text>
+</svg>
