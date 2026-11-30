@@ -158,12 +158,74 @@ def test_app_properties_with_a_prefix(tmp_path):
     assert [f.value for f in scan(build(tmp_path / "a.xlsx", parts)) if f.part == "docProps/app.xml"] == ["Example Corp"]
 
 
-def test_revision_history_is_reported_but_not_changed(tmp_path):
+NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+REV = {
+    "xl/revisions/revisionHeaders.xml": f'<headers {NS} guid="{{G}}"><header guid="{{A}}" dateTime="2026-03-01T09:00:00" userName="Sam Example" r:id="rId1"/>'
+                                         f'<header guid="{{B}}" dateTime="2026-03-02T10:00:00" userName="Kim &amp; Co" r:id="rId2"/>'
+                                         f'<header guid="{{C}}" dateTime="2026-03-03T11:00:00" userName="Sam Example" r:id="rId3"/></headers>',
+    "xl/revisions/userNames.xml": f'<users {NS} count="2"><userInfo guid="{{U1}}" name="Kim &amp; Co" id="1" dateTime="2026-03-02T10:00:00"/>'
+                                  f'<userInfo guid="{{U2}}" name="Sam Example" id="2" dateTime="2026-03-01T09:00:00"/></users>',
+    "xl/revisions/revisionLog2.xml": f'<revisions {NS}><rcmt sheetId="1" cell="A1" guid="{{X}}" action="add" author="Kim &amp; Co" newLength="4"/></revisions>',
+    "xl/revisions/revisionLog1.xml": f'<revisions {NS}><rcc rId="1" sId="1"><nc r="A1" t="inlineStr"><is><t>Sam Example</t></is></nc></rcc></revisions>',
+}
+
+
+def rev_file(tmp_path):
     parts = dict(FULL)
-    parts["xl/revisions/revisionHeaders.xml"] = '<headers xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><header userName="Sam Example"/></headers>'
-    f = build(tmp_path / "r.xlsx", parts)
-    found = [x for x in scan(f) if "revision history" in x.field]
-    assert len(found) == 1 and not found[0].fixable
+    parts.update(REV)
+    return build(tmp_path / "r.xlsx", parts)
+
+
+def test_revision_editor_names_are_replaced_consistently(tmp_path):
+    f = rev_file(tmp_path)
+    found = [x for x in scan(f) if x.part.startswith("xl/revisions/")]
+    assert {(x.field, x.value) for x in found} == {
+        ("revision header userName", "Sam Example"), ("revision header userName", "Kim & Co"),
+        ("revision userInfo name", "Sam Example"), ("revision userInfo name", "Kim & Co"), ("revision rcmt author", "Kim & Co")}
+    assert all(x.fixable for x in found)
     out = tmp_path / "o.xlsx"
     clean(f, out)
-    assert zipfile.ZipFile(out).read("xl/revisions/revisionHeaders.xml") == parts["xl/revisions/revisionHeaders.xml"].encode()
+    z = zipfile.ZipFile(out)
+    hdr = z.read("xl/revisions/revisionHeaders.xml").decode()
+    assert [m for m in __import__("re").findall(r'userName="([^"]*)"', hdr)] == ["Editor 1", "Editor 2", "Editor 1"]
+    users = z.read("xl/revisions/userNames.xml").decode()
+    assert 'name="Editor 2" id="1"' in users and 'name="Editor 1" id="2"' in users  # same person, same label
+    assert 'author="Editor 2"' in z.read("xl/revisions/revisionLog2.xml").decode()
+    assert "2026-03-01T09:00:00" in hdr  # dates only with --dates
+    # cell contents of the history are data, not metadata: left alone
+    assert z.read("xl/revisions/revisionLog1.xml") == REV["xl/revisions/revisionLog1.xml"].encode()
+    assert [x for x in scan(out) if x.part.startswith("xl/revisions/")] == []
+    out2 = tmp_path / "o2.xlsx"
+    clean(out, out2)
+    assert all(zipfile.ZipFile(out2).read(n) == z.read(n) for n in z.namelist())
+
+
+def test_revision_dates_reset_with_dates_option(tmp_path):
+    out = tmp_path / "o.xlsx"
+    found = clean(rev_file(tmp_path), out, Options(dates=True))
+    assert sum(x.field.endswith("dateTime") for x in found) == 5
+    hdr = zipfile.ZipFile(out).read("xl/revisions/revisionHeaders.xml").decode()
+    assert hdr.count('dateTime="2000-01-01T00:00:00"') == 3
+
+
+def test_unknown_revision_part_is_reported(tmp_path):
+    parts = dict(FULL)
+    parts["xl/revisions/somethingElse.xml"] = "<x/>"
+    found = [x for x in scan(build(tmp_path / "r.xlsx", parts)) if x.part.startswith("xl/revisions/")]
+    assert len(found) == 1 and not found[0].fixable
+
+
+
+def test_personal_view_named_after_editor(tmp_path):
+    parts = dict(FULL)
+    parts.update(REV)
+    parts["xl/workbook.xml"] = parts["xl/workbook.xml"].replace(
+        "</workbook>", '<customWorkbookViews><customWorkbookView name="Sam Example - Personal View" guid="{V}"/>'
+        '<customWorkbookView name="Print layout" guid="{W}"/></customWorkbookViews></workbook>')
+    assert "customWorkbookView" in parts["xl/workbook.xml"]
+    f = build(tmp_path / "v.xlsx", parts)
+    assert ("xl/workbook.xml", "custom view named after an editor") in fields(scan(f))
+    out = tmp_path / "o.xlsx"
+    clean(f, out)
+    wb = zipfile.ZipFile(out).read("xl/workbook.xml").decode()
+    assert 'name="Editor 1 - Personal View"' in wb and 'name="Print layout"' in wb

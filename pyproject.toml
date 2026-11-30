@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xlsx-scrub"
-version = "0.1.0"
+version = "0.2.0"
 description = "Remove author names, company, local file paths, comment authors and thumbnails from .xlsx files before you share them, and check that the cells did not change. Zero dependencies; checked with LibreOffice and openpyxl."
 readme = "README.md"
 license = { file = "LICENSE" }
