@@ -2,7 +2,7 @@
 
 Ideas, not promises.
 
-- Remove revision-history editor names (today they are only reported).
+- Done in 0.2.0 (2026-11-30): remove revision-history editor names.
 - `.xlsm` and `.xltx` support, tested on real files.
 - A `--keep` option per field.
 - A check that an Excel-signed workbook is detected and refused.

@@ -73,7 +73,34 @@ def _read(zf: zipfile.ZipFile, name: str) -> str | None:
 def _wanted(name: str) -> bool:
     return (name in ("docProps/core.xml", "docProps/app.xml", "docProps/custom.xml", "xl/workbook.xml")
             or re.fullmatch(r"xl/(?:comments\d*|comments/[^/]+)\.xml", name) is not None
-            or re.fullmatch(r"xl/persons/[^/]+\.xml", name) is not None)
+            or re.fullmatch(r"xl/persons/[^/]+\.xml", name) is not None
+            or _revision_part(name))
+
+
+_REV_HEADERS = "xl/revisions/revisionHeaders.xml"
+_REV_USERS = "xl/revisions/userNames.xml"
+_REV_LOG = re.compile(r"xl/revisions/revisionLog\d*\.xml")
+_EDITOR = re.compile(r"Editor \d+")
+
+
+def _revision_part(name: str) -> bool:
+    return name in (_REV_HEADERS, _REV_USERS) or _REV_LOG.fullmatch(name) is not None
+
+
+def _editor_names(zf: zipfile.ZipFile) -> dict[str, str]:
+    """Every editor name in the revision history -> "Editor N", numbered in order of first appearance
+    (revision headers first, then the user list, then comment revisions), so all parts agree."""
+    out: dict[str, str] = {}
+    names = [i.filename for i in zf.infolist()]
+    order = [n for n in (_REV_HEADERS, _REV_USERS) if n in names] + sorted(
+        (n for n in names if _REV_LOG.fullmatch(n)), key=lambda n: int(re.sub(r"\D", "", n.rsplit("/", 1)[1]) or 0))
+    for n in order:
+        text = _read(zf, n) or ""
+        for m in re.finditer(r'<(?:[\w.-]+:)?(?:header|userInfo|rcmt)\b[^>]*?\s(?:userName|name|author)="([^"]*)"', text):
+            v = _unescape(m.group(1))
+            if v and v not in out:
+                out[v] = v if _EDITOR.fullmatch(v) and v not in out.values() else f"Editor {len(out) + 1}"
+    return out
 
 
 def _open(path) -> zipfile.ZipFile:
@@ -95,10 +122,39 @@ def _core_fields(opts: Options) -> tuple:
     return _CORE_PEOPLE + (_CORE_TEXT if opts.text else ()) + (_CORE_DATES if opts.dates else ())
 
 
-def _rewrite(name: str, text: str, opts: Options) -> tuple[str, list[Finding]]:
+def _xml_attr(v: str) -> str:
+    return v.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+
+
+def _rewrite(name: str, text: str, opts: Options, editors: dict[str, str] | None = None) -> tuple[str, list[Finding]]:
     """Return the cleaned text of one part and what was found in it."""
     found: list[Finding] = []
     out = text
+    if _revision_part(name):
+        editors = {} if editors is None else editors
+        elems = {"header": "userName", "userInfo": "name", "rcmt": "author"}
+        for elem, attr in elems.items():
+            def sub(m, elem=elem, attr=attr):
+                tag = m.group(0)
+
+                def name_sub(am):
+                    v = _unescape(am.group(2))
+                    if not v:
+                        return am.group(0)
+                    new = editors.setdefault(v, f"Editor {len(editors) + 1}")
+                    if v != new:
+                        found.append(Finding(name, f"revision {elem} {attr}", v))
+                    return f'{am.group(1)}"{_xml_attr(new)}"'
+                tag = re.sub(rf'(\s{attr}=)"([^"]*)"', name_sub, tag, count=1)
+                if opts.dates:
+                    def date_sub(dm):
+                        if dm.group(2) != _FIXED_DATE[:-1]:
+                            found.append(Finding(name, f"revision {elem} dateTime", dm.group(2)))
+                        return f'{dm.group(1)}"{_FIXED_DATE[:-1]}"'
+                    tag = re.sub(r'(\sdateTime=)"([^"]*)"', date_sub, tag, count=1)
+                return tag
+            out = re.sub(rf"<(?:[\w.-]+:)?{elem}\b[^>]*>", sub, out)
+        return out, found
     if name == "docProps/core.xml":
         for tag in _core_fields(opts):
             def sub(m, tag=tag):
@@ -139,6 +195,17 @@ def _rewrite(name: str, text: str, opts: Options) -> tuple[str, list[Finding]]:
                 found.append(Finding(name, "fileSharing userName", _unescape(m.group(2))))
             return m.group(1) + '""'
         out = re.sub(r'(<fileSharing\b[^>]*?\buserName=)"([^"]*)"', fs, out)
+        editors = {} if editors is None else editors
+
+        def view(m):
+            # Excel names each editor's view of a shared workbook "<name> - Personal View"
+            v = _unescape(m.group(2))
+            who = v[: -len(" - Personal View")]
+            if not who or not v.endswith(" - Personal View") or (_EDITOR.fullmatch(who) and editors.get(who, who) == who):
+                return m.group(0)
+            found.append(Finding(name, "custom view named after an editor", v))
+            return f'{m.group(1)}"{_xml_attr(editors.setdefault(who, f"Editor {len(editors) + 1}") + " - Personal View")}"'
+        out = re.sub(r'(<(?:[\w.-]+:)?customWorkbookView\b[^>]*?\sname=)"([^"]*)"', view, out)
         for hm in re.finditer(r'<sheet\b[^>]*?\bstate="(hidden|veryHidden)"[^>]*>', out):
             nm = re.search(r'name="([^"]*)"', hm.group(0))
             found.append(Finding(name, f"{hm.group(1)} sheet", _unescape(nm.group(1)) if nm else "", fixable=False))
@@ -177,8 +244,8 @@ def _report_only(zf: zipfile.ZipFile) -> list[Finding]:
         n = info.filename
         if n.startswith("xl/printerSettings/"):
             found.append(Finding(n, "printer settings (may hold a printer or user name)", "", fixable=False))
-        elif n.startswith("xl/revisions/") and n.endswith("revisionHeaders.xml"):
-            found.append(Finding(n, "revision history (holds the names of everyone who edited)", "", fixable=False))
+        elif n.startswith("xl/revisions/") and n.endswith(".xml") and not _revision_part(n) and "/_rels/" not in n:
+            found.append(Finding(n, "revision history part not rewritten (may hold names)", "", fixable=False))
         elif n.startswith("xl/externalLinks/_rels/") and n.endswith(".rels"):
             text = _read(zf, n) or ""
             for t in re.findall(r'Target="([^"]*)"', text):
@@ -198,10 +265,11 @@ def scan(path, opts: Options | None = None) -> list[Finding]:
     zf = _open(path)
     with zf:
         found: list[Finding] = []
+        editors = _editor_names(zf)
         for info in zf.infolist():
             text = _read(zf, info.filename) if _wanted(info.filename) else None
             if text is not None:
-                found += _rewrite(info.filename, text, opts)[1]
+                found += _rewrite(info.filename, text, opts, editors)[1]
         if not opts.keep_thumbnail:
             found += [Finding(t, "embedded thumbnail picture of the first sheet", "") for t in _thumbs(zf)]
         return found + _report_only(zf)
@@ -218,6 +286,7 @@ def clean(src, dst, opts: Options | None = None) -> list[Finding]:
     found: list[Finding] = []
     with zin:
         thumbs = set() if opts.keep_thumbnail else set(_thumbs(zin))
+        editors = _editor_names(zin)
         dst = Path(dst)
         fd, tmp = tempfile.mkstemp(suffix=".xlsx", dir=str(dst.parent))
         os.close(fd)
@@ -233,7 +302,7 @@ def clean(src, dst, opts: Options | None = None) -> list[Finding]:
                         text = _read(zin, info.filename)
                         if text is not None:
                             bom = raw.startswith(b"\xef\xbb\xbf")
-                            cleaned, f = _rewrite(info.filename, text, opts) if info.filename.endswith(".xml") else (text, [])
+                            cleaned, f = _rewrite(info.filename, text, opts, editors) if info.filename.endswith(".xml") else (text, [])
                             if thumbs and info.filename == "_rels/.rels":
                                 cleaned = _drop_thumbnail_refs(cleaned)
                             found += f

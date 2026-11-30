@@ -51,11 +51,12 @@ xlsx-scrub scan report.xlsx --redact     # list the fields without printing the 
 | `fileSharing userName` | `xl/workbook.xml` |
 | comment authors (replaced by `Author`) | `xl/comments*.xml`, `xl/comments/*.xml` |
 | person names, user ids, provider ids | `xl/persons/*.xml` |
+| revision-history editor names (replaced by `Editor 1`, `Editor 2`, ... consistently) and `<name> - Personal View` view names | `xl/revisions/*.xml`, `xl/workbook.xml` |
 | thumbnail picture (and its relationship) | `docProps/thumbnail.*` |
 | with `--text`: title, subject, description, keywords, category, status | `docProps/core.xml` |
 | with `--dates`: created, modified, last printed set to 2000-01-01 | `docProps/core.xml` |
 
-**Only reported, never changed:** hidden sheets, printer settings, external links that point at a local path, and revision history.
+**Only reported, never changed:** hidden sheets, printer settings, external links that point at a local path, and any revision-history part other than headers, user names and revision logs. Cell values kept in the revision history are workbook content and are not changed.
 
 Guarantees:
 
@@ -75,7 +76,7 @@ Every readable .xlsx in a folder of 353 real test workbooks (Apache POI's test d
 - 332 files cleaned (21 refused as not usable workbooks); 332 / 332 had every untouched part byte-identical, nothing left to fix and a second clean changed nothing.
 - openpyxl read 324 originals and cleaned files: cells identical in 324 / 324, and none of the 252 files that had a creator or last-modified-by still had one.
 - LibreOffice produced identical CSV for every sheet in a random sample of 100 / 100.
-- **34 of 332 files still contain a removed value somewhere else in the XML** (names inside comment text, cell strings or drawings; a product name in `app.xml`; a company name in an external-link path). "Clean" means the metadata fields are blank, not that no trace exists anywhere in the file. Details, limits and the first-run failures: [docs/EVAL.md](docs/EVAL.md).
+- **33 of 332 files (34 in 0.1.0) still contain a removed value somewhere else in the XML** (names inside comment text, cell strings or drawings; a product name in `app.xml`; a company name in an external-link path). "Clean" means the metadata fields are blank, not that no trace exists anywhere in the file. Details, limits and the first-run failures: [docs/EVAL.md](docs/EVAL.md).
 
 ## Other tools
 
